@@ -381,7 +381,7 @@ export class Chapters {
      *
      * The chapter of a chapter number gets selected in the following order:
      * 1. the "currentChapter"
-     * 2. the chapter of the scanlator with the highest priority (see {@link getScanlatorsByPriority})
+     * 2. the chapter with the highest priority, in case a "scanlatorPriority" was passed (see {@link getHighestPriorityChapter})
      * 3. the chapter of the scanlator of the "currentChapter"
      * 4. the last chapter
      *
@@ -418,31 +418,39 @@ export class Chapters {
     /**
      * Returns the chapter of the scanlator with the highest priority.
      *
-     * In case there are multiple chapters of this scanlator, the last one gets returned.
+     * Chapters of scanlators that are not part of the "scanlatorPriority" have the lowest priority.
+     * In case multiple chapters have the same priority, the one with the highest id (most recently added) gets returned,
+     * to make the result independent of the order of the passed chapters.
+     *
+     * Returns nothing in case no "scanlatorPriority" was passed.
      */
-    private static getHighestPriorityChapter<T extends ChapterScanlatorInfo>(
+    private static getHighestPriorityChapter<T extends ChapterIdInfo & ChapterScanlatorInfo>(
         chapters: T[],
         scanlatorPriority: string[],
     ): T | undefined {
+        if (!scanlatorPriority.length) {
+            return undefined;
+        }
+
         const getPriority = ({ scanlator }: T): number => {
             const priority = scanlator == null ? -1 : scanlatorPriority.indexOf(scanlator);
 
             return priority === -1 ? Infinity : priority;
         };
 
-        return chapters.reduce<T | undefined>((highestPriorityChapter, chapter) => {
+        return chapters.reduce((highestPriorityChapter, chapter) => {
             const priority = getPriority(chapter);
+            const highestPriority = getPriority(highestPriorityChapter);
 
-            if (priority === Infinity) {
-                return highestPriorityChapter;
-            }
+            const isHigherPriority = priority < highestPriority;
+            const isMoreRecentChapter = priority === highestPriority && chapter.id > highestPriorityChapter.id;
 
-            if (!highestPriorityChapter || priority <= getPriority(highestPriorityChapter)) {
+            if (isHigherPriority || isMoreRecentChapter) {
                 return chapter;
             }
 
             return highestPriorityChapter;
-        }, undefined);
+        });
     }
 
     static getNextChapter<Chapter extends ChapterIdInfo & ChapterScanlatorInfo & ChapterNumberInfo & ChapterReadInfo>(
