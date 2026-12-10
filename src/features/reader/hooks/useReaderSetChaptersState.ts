@@ -61,7 +61,9 @@ export const useReaderSetChaptersState = (
                 : newMangaChapters;
             const uniqueChapters = shouldSkipDupChapters
                 ? Chapters.removeDuplicates(
-                      newChapterForDuplicatesHandling,
+                      // in case of a scanlator priority, the other chapters get selected based on the priority, thus,
+                      // only the current chapter has to be kept to not lose the position in the chapter list
+                      hideDuplicateChapters ? (newCurrentChapter ?? undefined) : newChapterForDuplicatesHandling,
                       filteredChapters,
                       hideDuplicateChapters
                           ? getScanlatorsByPriority(mangaChapters ?? newMangaChapters, chapterListOptions)

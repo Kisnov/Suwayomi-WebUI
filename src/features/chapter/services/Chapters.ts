@@ -390,7 +390,7 @@ export class Chapters {
     static removeDuplicates<T extends ChapterIdInfo & ChapterScanlatorInfo & ChapterNumberInfo>(
         currentChapter: T | undefined,
         chapters: T[],
-        scanlatorPriority: string[] = [],
+        scanlatorPriority?: string[],
     ): T[] {
         const chapterNumberToChapters = Object.groupBy(chapters, ({ chapterNumber }) => chapterNumber);
 
@@ -421,14 +421,15 @@ export class Chapters {
      * Chapters of scanlators that are not part of the "scanlatorPriority" have the lowest priority.
      * In case multiple chapters have the same priority, the one with the highest id (most recently added) gets returned,
      * to make the result independent of the order of the passed chapters.
+     * Thus, in case an empty "scanlatorPriority" was passed, the most recently added chapter gets returned.
      *
      * Returns nothing in case no "scanlatorPriority" was passed.
      */
     private static getHighestPriorityChapter<T extends ChapterIdInfo & ChapterScanlatorInfo>(
         chapters: T[],
-        scanlatorPriority: string[],
+        scanlatorPriority: string[] | undefined,
     ): T | undefined {
-        if (!scanlatorPriority.length) {
+        if (!scanlatorPriority) {
             return undefined;
         }
 

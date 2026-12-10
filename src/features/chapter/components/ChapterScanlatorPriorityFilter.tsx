@@ -160,7 +160,9 @@ export const ChapterScanlatorPriorityFilter = ({
     const handleClose = (prioritizedScanlators?: string[]) => {
         popupState.close();
 
-        if (!prioritizedScanlators) {
+        // keep the saved priority (e.g. the priority of excluded scanlators) in case the order was not changed
+        const hasOrderChanged = !!prioritizedScanlators && !isEqual(prioritizedScanlators, scanlators);
+        if (!hasOrderChanged) {
             return;
         }
 
@@ -173,7 +175,11 @@ export const ChapterScanlatorPriorityFilter = ({
             prioritizedScanlators,
         );
 
-        const isDefaultPriority = isEqual(prioritizedScanlators, defaultScanlators);
+        // the order of all scanlators has to be compared, since excluded scanlators are not shown in the dialog
+        const isDefaultPriority = isEqual(
+            Chapters.getScanlatorsByPriority(chapters, prioritizedScanlatorsWithExcludedScanlators),
+            Chapters.getScanlatorsByPriority(chapters),
+        );
         const newScanlatorPriority = isDefaultPriority ? [] : prioritizedScanlatorsWithExcludedScanlators;
 
         if (isEqual(newScanlatorPriority, scanlatorPriority)) {
