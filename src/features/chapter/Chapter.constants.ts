@@ -20,6 +20,8 @@ export const DEFAULT_CHAPTER_OPTIONS: ChapterListOptions = {
     sortBy: 'source',
     showChapterNumber: false,
     excludedScanlators: [],
+    hideDuplicateChapters: false,
+    scanlatorPriority: [],
 };
 
 export const CHAPTER_SORT_OPTIONS_TO_TRANSLATION: Record<ChapterSortMode, MessageDescriptor> = {

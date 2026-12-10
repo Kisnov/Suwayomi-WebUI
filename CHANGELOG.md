@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - (**Manga**) Show the reading progress of partially read chapters in the chapter list and reading history
 - (**Settings**) Add `databaseSchema`, `hikariMaxPoolSize` settings
 - (**Reader**) Add option to automatically crop blank borders around pages
+- (**Manga**) Add chapter list option to hide duplicate chapters, keeping the chapter of the scanlator with the highest priority (scanlators with more chapters are preferred by default, the priority can be changed per manga)
 
 ### Changed
 
@@ -34,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     - Prevent the top content of dialogs from being hidden by the ios status bar
 - (**Settings/Tracker**) Fix oauth login while using a subpath
 - (**Library**) Fix manga sort order not updating after manga data changed (e.g. sort by unread chapters and the unread count of a manga changes)
+- (**Reader/Manga**) Fix chapters with an unrecognized chapter number being treated as duplicates of each other
 
 ## [20260929.01] (r3518) - 2026-09-29
 

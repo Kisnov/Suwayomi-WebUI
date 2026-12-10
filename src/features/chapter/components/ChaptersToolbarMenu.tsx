@@ -24,18 +24,28 @@ import type {
     ChapterDownloadInfo,
     ChapterIdInfo,
     ChapterListOptions,
+    ChapterNumberInfo,
     ChapterReadInfo,
+    ChapterScanlatorInfo,
 } from '@/features/chapter/Chapter.types.ts';
 import { ChaptersDownloadActionMenuItems } from '@/features/chapter/components/actions/ChaptersDownloadActionMenuItems.tsx';
 import { Chapters } from '@/features/chapter/services/Chapters.ts';
+
+type TChapter = ChapterIdInfo &
+    ChapterReadInfo &
+    ChapterDownloadInfo &
+    ChapterBookmarkInfo &
+    ChapterNumberInfo &
+    ChapterScanlatorInfo;
 
 interface IProps {
     mangaId: number;
     options: ChapterListOptions;
     updateOption: ReturnType<typeof updateChapterListOptions>;
-    chapters: (ChapterIdInfo & ChapterReadInfo & ChapterDownloadInfo & ChapterBookmarkInfo)[];
+    chapters: TChapter[];
     scanlators: string[];
     excludeScanlators: string[];
+    allChapters: TChapter[];
 }
 
 export const ChaptersToolbarMenu = ({
@@ -45,6 +55,7 @@ export const ChaptersToolbarMenu = ({
     chapters,
     scanlators,
     excludeScanlators,
+    allChapters,
 }: IProps) => {
     const { t } = useLingui();
 
@@ -60,10 +71,18 @@ export const ChaptersToolbarMenu = ({
                 <IconButton
                     disabled={areAllChaptersRead}
                     onClick={() =>
-                        Chapters.markAsRead(Chapters.getNonRead(chapters), {
-                            wasManuallyMarkedAsRead: true,
-                            trackProgressMangaId: mangaId,
-                        })
+                        Chapters.markAsRead(
+                            Chapters.getNonRead(
+                                // hidden duplicates should get marked as read as well
+                                options.hideDuplicateChapters
+                                    ? Chapters.addDuplicates(chapters, allChapters)
+                                    : chapters,
+                            ),
+                            {
+                                wasManuallyMarkedAsRead: true,
+                                trackProgressMangaId: mangaId,
+                            },
+                        )
                     }
                     color="inherit"
                 >
@@ -102,6 +121,7 @@ export const ChaptersToolbarMenu = ({
                 updateOption={updateOption}
                 scanlators={scanlators}
                 excludedScanlators={excludeScanlators}
+                chapters={allChapters}
             />
         </>
     );

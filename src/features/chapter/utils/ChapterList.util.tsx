@@ -11,6 +11,7 @@ import type { ChapterType } from '@/lib/graphql/generated/graphql-base.types.ts'
 import type {
     ChapterBookmarkInfo,
     ChapterDownloadInfo,
+    ChapterIdInfo,
     ChapterListFilterOptions,
     ChapterListFilterSortOptions,
     ChapterListOptions,
@@ -24,6 +25,7 @@ import type { MangaIdInfo } from '@/features/manga/Manga.types.ts';
 import type { GqlMetaHolder } from '@/features/metadata/Metadata.types.ts';
 import { createUpdateMangaMetadata, useGetMangaMetadata } from '@/features/manga/services/MangaMetadata.ts';
 import { defaultPromiseErrorHandler } from '@/lib/DefaultPromiseErrorHandler.ts';
+import { Chapters } from '@/features/chapter/services/Chapters.ts';
 
 export function unreadFilter(unread: NullAndUndefined<boolean>, { isRead: isChapterRead }: ChapterReadInfo) {
     switch (unread) {
@@ -93,41 +95,121 @@ const sortChapters = <T extends TChapterSort>(chapters: T[], { sortBy, reverse }
     return sortedChapters;
 };
 
-type TChapterFilter = ChapterReadInfo & ChapterDownloadInfo & ChapterBookmarkInfo & ChapterScanlatorInfo;
-export function filterChapters<Chapters extends TChapterFilter>(
-    chapters: Chapters[],
-    options: ChapterListFilterOptions,
-): Chapters[] {
-    return chapters.filter(
-        (chp) =>
-            unreadFilter(options.unread, chp) &&
-            downloadFilter(options.downloaded, chp) &&
-            bookmarkedFilter(options.bookmarked, chp) &&
-            scanlatorFilter(options.excludedScanlators, chp),
+/**
+ * Returns the scanlators of the chapters ordered by their priority (see {@link Chapters.getScanlatorsByPriority}).
+ *
+ * Excluded scanlators are not part of the result.
+ *
+ * The chapter counts of the scanlators are based on the passed chapters, thus, they should be all chapters of a manga.
+ */
+export function getScanlatorsByPriority(
+    chapters: ChapterScanlatorInfo[],
+    {
+        scanlatorPriority,
+        excludedScanlators,
+    }: Pick<ChapterListFilterOptions, 'scanlatorPriority' | 'excludedScanlators'>,
+): string[] {
+    return Chapters.getScanlatorsByPriority(chapters, scanlatorPriority).filter(
+        (scanlator) => !excludedScanlators.includes(scanlator),
     );
 }
 
-export function filterAndSortChapters<Chapters extends TChapterSort & TChapterFilter>(
-    chapters: Chapters[],
+/**
+ * Returns one chapter per chapter number, preferring the chapters of the scanlators with the highest priority.
+ *
+ * Chapters of excluded scanlators are not part of the result.
+ *
+ * The chapter counts of the scanlators are based on the passed chapters, thus, they should be all chapters of a manga.
+ */
+export function removeDuplicateChapters<Chapter extends ChapterIdInfo & ChapterNumberInfo & ChapterScanlatorInfo>(
+    chapters: Chapter[],
+    options: Pick<ChapterListFilterOptions, 'scanlatorPriority' | 'excludedScanlators'>,
+): Chapter[] {
+    return Chapters.removeDuplicates(
+        undefined,
+        chapters.filter((chapter) => scanlatorFilter(options.excludedScanlators, chapter)),
+        getScanlatorsByPriority(chapters, options),
+    );
+}
+
+type TChapterFilter = ChapterIdInfo &
+    ChapterNumberInfo &
+    ChapterReadInfo &
+    ChapterDownloadInfo &
+    ChapterBookmarkInfo &
+    ChapterScanlatorInfo;
+export function filterChapters<Chapter extends TChapterFilter>(
+    chapters: Chapter[],
+    options: ChapterListFilterOptions,
+): Chapter[] {
+    const chaptersOfIncludedScanlators = options.hideDuplicateChapters
+        ? removeDuplicateChapters(chapters, options)
+        : chapters.filter((chp) => scanlatorFilter(options.excludedScanlators, chp));
+
+    return chaptersOfIncludedScanlators.filter(
+        (chp) =>
+            unreadFilter(options.unread, chp) &&
+            downloadFilter(options.downloaded, chp) &&
+            bookmarkedFilter(options.bookmarked, chp),
+    );
+}
+
+export function filterAndSortChapters<Chapter extends TChapterSort & TChapterFilter>(
+    chapters: Chapter[],
     options: ChapterListFilterSortOptions,
-): Chapters[] {
+): Chapter[] {
     const filtered = filterChapters(chapters, options);
 
     return sortChapters(filtered, options);
 }
 
 export const isFilterActive = (options: ChapterListFilterOptions) => {
-    const { unread, downloaded, bookmarked, excludedScanlators } = options;
-    return unread != null || downloaded != null || bookmarked != null || !!excludedScanlators.length;
+    const { unread, downloaded, bookmarked, excludedScanlators, hideDuplicateChapters } = options;
+    return (
+        unread != null ||
+        downloaded != null ||
+        bookmarked != null ||
+        !!excludedScanlators.length ||
+        hideDuplicateChapters
+    );
 };
 
 export const useChapterListOptions = (manga: MangaIdInfo & GqlMetaHolder): ChapterListOptions => {
-    const { unread, downloaded, bookmarked, reverse, sortBy, showChapterNumber, excludedScanlators } =
-        useGetMangaMetadata(manga);
+    const {
+        unread,
+        downloaded,
+        bookmarked,
+        reverse,
+        sortBy,
+        showChapterNumber,
+        excludedScanlators,
+        hideDuplicateChapters,
+        scanlatorPriority,
+    } = useGetMangaMetadata(manga);
 
     return useMemo(
-        () => ({ unread, downloaded, bookmarked, reverse, sortBy, showChapterNumber, excludedScanlators }),
-        [unread, downloaded, bookmarked, reverse, sortBy, showChapterNumber, excludedScanlators],
+        () => ({
+            unread,
+            downloaded,
+            bookmarked,
+            reverse,
+            sortBy,
+            showChapterNumber,
+            excludedScanlators,
+            hideDuplicateChapters,
+            scanlatorPriority,
+        }),
+        [
+            unread,
+            downloaded,
+            bookmarked,
+            reverse,
+            sortBy,
+            showChapterNumber,
+            excludedScanlators,
+            hideDuplicateChapters,
+            scanlatorPriority,
+        ],
     );
 };
 

@@ -358,6 +358,8 @@ export class Chapters {
 
     /**
      * Returns the provided "uniqueChapters" plus their duplicates found in "allChapters"
+     *
+     * Chapters with an unrecognized chapter number are never considered to be duplicates.
      */
     static addDuplicates<T extends ChapterScanlatorInfo & ChapterNumberInfo>(
         uniqueChapters: T[],
@@ -365,29 +367,82 @@ export class Chapters {
     ): T[] {
         const chapterNumberToChapters = Object.groupBy(allChapters, ({ chapterNumber }) => chapterNumber);
 
-        return uniqueChapters.flatMap(
-            (uniqueChapter) => chapterNumberToChapters[uniqueChapter.chapterNumber] ?? [uniqueChapter],
-        );
+        return uniqueChapters.flatMap((uniqueChapter) => {
+            if (Chapters.hasUnrecognizedChapterNumber(uniqueChapter)) {
+                return [uniqueChapter];
+            }
+
+            return chapterNumberToChapters[uniqueChapter.chapterNumber] ?? [uniqueChapter];
+        });
     }
 
+    /**
+     * Returns one chapter per chapter number.
+     *
+     * The chapter of a chapter number gets selected in the following order:
+     * 1. the "currentChapter"
+     * 2. the chapter of the scanlator with the highest priority (see {@link getScanlatorsByPriority})
+     * 3. the chapter of the scanlator of the "currentChapter"
+     * 4. the last chapter
+     *
+     * Chapters with an unrecognized chapter number are never considered to be duplicates.
+     */
     static removeDuplicates<T extends ChapterIdInfo & ChapterScanlatorInfo & ChapterNumberInfo>(
-        currentChapter: T,
+        currentChapter: T | undefined,
         chapters: T[],
+        scanlatorPriority: string[] = [],
     ): T[] {
         const chapterNumberToChapters = Object.groupBy(chapters, ({ chapterNumber }) => chapterNumber);
 
-        const uniqueChapters = Object.values(chapterNumberToChapters).map(
-            (groupedChapters) =>
-                // the result of groupBy can't result in undefined values
-                groupedChapters!.find((chapter) => chapter.id === currentChapter.id) ??
-                groupedChapters!.findLast((chapter) => chapter.scanlator === currentChapter.scanlator) ??
-                groupedChapters!.slice(-1)[0],
-        );
+        const uniqueChapters = Object.values(chapterNumberToChapters).flatMap((groupedChapters) => {
+            // the result of groupBy can't result in undefined values
+            if (Chapters.hasUnrecognizedChapterNumber(groupedChapters![0])) {
+                return groupedChapters!;
+            }
+
+            return (
+                groupedChapters!.find((chapter) => chapter.id === currentChapter?.id) ??
+                Chapters.getHighestPriorityChapter(groupedChapters!, scanlatorPriority) ??
+                groupedChapters!.findLast(
+                    (chapter) => !!currentChapter && chapter.scanlator === currentChapter.scanlator,
+                ) ??
+                groupedChapters!.slice(-1)[0]
+            );
+        });
+        const uniqueChapterIds = new Set(Chapters.getIds(uniqueChapters));
 
         // keep the chapters in the same order as they were passed
-        return chapters
-            .map(({ id }) => uniqueChapters.find((chapter) => chapter.id === id))
-            .filter((chapter): chapter is T => !!chapter);
+        return chapters.filter(({ id }) => uniqueChapterIds.has(id));
+    }
+
+    /**
+     * Returns the chapter of the scanlator with the highest priority.
+     *
+     * In case there are multiple chapters of this scanlator, the last one gets returned.
+     */
+    private static getHighestPriorityChapter<T extends ChapterScanlatorInfo>(
+        chapters: T[],
+        scanlatorPriority: string[],
+    ): T | undefined {
+        const getPriority = ({ scanlator }: T): number => {
+            const priority = scanlator == null ? -1 : scanlatorPriority.indexOf(scanlator);
+
+            return priority === -1 ? Infinity : priority;
+        };
+
+        return chapters.reduce<T | undefined>((highestPriorityChapter, chapter) => {
+            const priority = getPriority(chapter);
+
+            if (priority === Infinity) {
+                return highestPriorityChapter;
+            }
+
+            if (!highestPriorityChapter || priority <= getPriority(highestPriorityChapter)) {
+                return chapter;
+            }
+
+            return highestPriorityChapter;
+        }, undefined);
     }
 
     static getNextChapter<Chapter extends ChapterIdInfo & ChapterScanlatorInfo & ChapterNumberInfo & ChapterReadInfo>(
@@ -527,6 +582,46 @@ export class Chapters {
                 chapters.map((chapter) => chapter.scanlator).filter((scanlator) => typeof scanlator === 'string'),
             ),
         ];
+    }
+
+    static getScanlatorChapterCounts<Chapter extends ChapterScanlatorInfo>(chapters: Chapter[]): Map<string, number> {
+        const scanlatorToChapterCount = new Map<string, number>();
+
+        chapters.forEach(({ scanlator }) => {
+            if (!scanlator) {
+                return;
+            }
+
+            scanlatorToChapterCount.set(scanlator, (scanlatorToChapterCount.get(scanlator) ?? 0) + 1);
+        });
+
+        return scanlatorToChapterCount;
+    }
+
+    /**
+     * Returns the scanlators of the chapters ordered by their priority (highest priority first).
+     *
+     * Scanlators that are part of the "scanlatorPriority" are ordered as defined there.
+     * All other scanlators are ordered by their chapter count (descending), and get a lower priority.
+     *
+     * Chapters without a scanlator are ignored.
+     */
+    static getScanlatorsByPriority<Chapter extends ChapterScanlatorInfo>(
+        chapters: Chapter[],
+        scanlatorPriority: string[] = [],
+    ): string[] {
+        const scanlatorToChapterCount = Chapters.getScanlatorChapterCounts(chapters);
+
+        const prioritizedScanlators = scanlatorPriority.filter((scanlator) => scanlatorToChapterCount.has(scanlator));
+        const otherScanlators = [...scanlatorToChapterCount.keys()]
+            .filter((scanlator) => !prioritizedScanlators.includes(scanlator))
+            .toSorted(
+                (scanlatorA, scanlatorB) =>
+                    scanlatorToChapterCount.get(scanlatorB)! - scanlatorToChapterCount.get(scanlatorA)! ||
+                    scanlatorA.localeCompare(scanlatorB),
+            );
+
+        return [...prioritizedScanlators, ...otherScanlators];
     }
 
     static getProgressString<Chapter extends ChapterReadProgressInfo>(chapter: Chapter): string {

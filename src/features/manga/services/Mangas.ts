@@ -62,6 +62,7 @@ import { type ChapterConditionInput, ChapterOrderBy } from '@/lib/graphql/genera
 import { GET_MANGAS_CHAPTER_IDS_WITH_STATE } from '@/lib/graphql/chapter/ChapterQuery.ts';
 import { filterChapters } from '@/features/chapter/utils/ChapterList.util.tsx';
 import mapValues from 'lodash/fp/mapValues';
+import partition from 'lodash/fp/partition';
 import { getMangaMetadata } from '@/features/manga/services/MangaMetadata.ts';
 import { SubpathUtil } from '@/lib/utils/SubpathUtil.ts';
 import { Notifications } from '@/base/notification/Notifications.ts';
@@ -204,37 +205,57 @@ export class Mangas {
                     (manga) => manga.id,
                 );
 
-                const [chaptersToConsider, unReadDownloadedChapters] = await Promise.all([
-                    Mangas.getChapterIdsWithState(mangaIds, {
-                        isRead: onlyUnread ? false : undefined,
-                        isDownloaded: false,
-                    }),
-                    downloadAhead
-                        ? Mangas.getChapterIdsWithState(mangaIds, {
-                              isRead: false,
-                              isDownloaded: true,
-                          })
-                        : [],
-                ]);
-
-                const chaptersToConsiderByMangaId = Object.groupBy(chaptersToConsider, (chapter) => chapter.mangaId);
-                const unReadDownloadedChaptersByMangaId = Object.groupBy(
-                    unReadDownloadedChapters,
-                    (chapter) => chapter.mangaId,
+                // in case duplicates are hidden, all chapters are required to be able to correctly select the chapters of
+                // the scanlators with the highest priority, otherwise, only the chapters with a relevant state are required
+                const [mangaIdsWithHiddenDuplicates, mangaIdsWithoutHiddenDuplicates] = partition(
+                    (mangaId) =>
+                        !!mangaByMangaId[mangaId] && getMangaMetadata(mangaByMangaId[mangaId][0]).hideDuplicateChapters,
+                    mangaIds,
                 );
+                const chapters = (
+                    await Promise.all([
+                        mangaIdsWithHiddenDuplicates.length
+                            ? Mangas.getChapterIdsWithState(mangaIdsWithHiddenDuplicates, {})
+                            : [],
+                        mangaIdsWithoutHiddenDuplicates.length
+                            ? Mangas.getChapterIdsWithState(mangaIdsWithoutHiddenDuplicates, {
+                                  isRead: onlyUnread ? false : undefined,
+                                  isDownloaded: false,
+                              })
+                            : [],
+                        downloadAhead && mangaIdsWithoutHiddenDuplicates.length
+                            ? Mangas.getChapterIdsWithState(mangaIdsWithoutHiddenDuplicates, {
+                                  isRead: false,
+                                  isDownloaded: true,
+                              })
+                            : [],
+                    ])
+                ).flat();
+                const chaptersByMangaId = Object.groupBy(chapters, (chapter) => chapter.mangaId);
 
-                const filteredChaptersToConsiderByMangaId = mapValues((chapters) => {
-                    const { mangaId } = chapters![0]!;
+                const filteredChaptersByMangaId = mapValues((mangaChapters) => {
+                    const { mangaId } = mangaChapters![0]!;
                     const manga = mangaByMangaId[mangaId]![0]!;
 
-                    return filterChapters(chapters!, getMangaMetadata(manga));
-                }, chaptersToConsiderByMangaId);
-                const filteredUnReadDownloadedChaptersByMangaId = mapValues((chapters) => {
-                    const { mangaId } = chapters![0]!;
-                    const manga = mangaByMangaId[mangaId]![0]!;
+                    return filterChapters(mangaChapters!, getMangaMetadata(manga));
+                }, chaptersByMangaId);
 
-                    return filterChapters(chapters!, getMangaMetadata(manga));
-                }, unReadDownloadedChaptersByMangaId);
+                const filteredChaptersToConsiderByMangaId = mapValues(
+                    (mangaChapters) =>
+                        mangaChapters!.filter(
+                            (chapter) => !Chapters.isDownloaded(chapter) && (!onlyUnread || !Chapters.isRead(chapter)),
+                        ),
+                    filteredChaptersByMangaId,
+                );
+                const filteredUnReadDownloadedChaptersByMangaId = downloadAhead
+                    ? mapValues(
+                          (mangaChapters) =>
+                              mangaChapters!.filter(
+                                  (chapter) => Chapters.isDownloaded(chapter) && !Chapters.isRead(chapter),
+                              ),
+                          filteredChaptersByMangaId,
+                      )
+                    : {};
 
                 type MangaIdToDownloadSize = [MangaId: string, DownloadSize: number | undefined];
 
@@ -272,6 +293,7 @@ export class Mangas {
                             return mangaChapters;
                         }
 
+                        // in case duplicate chapters are hidden, the chapters are already unique
                         const uniqueMangaChapters = Chapters.removeDuplicates(mangaChapters[0], mangaChapters);
                         const uniqueMangaChaptersToDownload = uniqueMangaChapters.slice(0, actualSize);
 

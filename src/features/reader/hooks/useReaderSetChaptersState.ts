@@ -12,7 +12,7 @@ import { Chapters } from '@/features/chapter/services/Chapters.ts';
 import type { requestManager } from '@/lib/requests/RequestManager.ts';
 import type { GetChaptersReaderQuery } from '@/lib/graphql/generated/graphql.ts';
 import type { IReaderSettings, RouteStateReader, ReaderStateChapters } from '@/features/reader/Reader.types.ts';
-import { filterChapters } from '@/features/chapter/utils/ChapterList.util.tsx';
+import { filterChapters, getScanlatorsByPriority } from '@/features/chapter/utils/ChapterList.util.tsx';
 import type { ChapterListFilterOptions } from '@/features/chapter/Chapter.types.ts';
 import { getReaderChapterFromCache } from '@/features/reader/Reader.utils.ts';
 import { DirectionOffset } from '@/base/Base.types.ts';
@@ -51,11 +51,22 @@ export const useReaderSetChaptersState = (
                 return [];
             }
 
+            const { hideDuplicateChapters } = chapterListOptions;
+            // duplicates get removed separately (based on "shouldSkipDupChapters") to prevent the current chapter from getting removed
             const filteredChapters = shouldSkipFilteredChapters
-                ? filterChapters(mangaChapters ?? newMangaChapters, chapterListOptions)
+                ? filterChapters(mangaChapters ?? newMangaChapters, {
+                      ...chapterListOptions,
+                      hideDuplicateChapters: false,
+                  })
                 : newMangaChapters;
             const uniqueChapters = shouldSkipDupChapters
-                ? Chapters.removeDuplicates(newChapterForDuplicatesHandling, filteredChapters)
+                ? Chapters.removeDuplicates(
+                      newChapterForDuplicatesHandling,
+                      filteredChapters,
+                      hideDuplicateChapters
+                          ? getScanlatorsByPriority(mangaChapters ?? newMangaChapters, chapterListOptions)
+                          : undefined,
+                  )
                 : filteredChapters;
 
             return uniqueChapters.map((chapter) => getReaderChapterFromCache(chapter.id)!);
