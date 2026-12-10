@@ -164,8 +164,17 @@ export const ChapterScanlatorPriorityFilter = ({
             return;
         }
 
+        // keep the priority of excluded scanlators, which are not shown in the dialog
+        const prioritizedScanlatorsWithExcludedScanlators = scanlatorPriority.reduce(
+            (mergedScanlators, scanlator, index) =>
+                excludedScanlators.includes(scanlator)
+                    ? mergedScanlators.toSpliced(index, 0, scanlator)
+                    : mergedScanlators,
+            prioritizedScanlators,
+        );
+
         const isDefaultPriority = isEqual(prioritizedScanlators, defaultScanlators);
-        const newScanlatorPriority = isDefaultPriority ? [] : prioritizedScanlators;
+        const newScanlatorPriority = isDefaultPriority ? [] : prioritizedScanlatorsWithExcludedScanlators;
 
         if (isEqual(newScanlatorPriority, scanlatorPriority)) {
             return;

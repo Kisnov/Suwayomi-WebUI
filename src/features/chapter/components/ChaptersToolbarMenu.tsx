@@ -62,7 +62,20 @@ export const ChaptersToolbarMenu = ({
     const [open, setOpen] = React.useState(false);
     const isFiltered = isFilterActive(options);
 
-    const areAllChaptersRead = useMemo(() => chapters.every(Chapters.isRead), [chapters]);
+    const { hideDuplicateChapters, excludedScanlators } = options;
+    const chaptersToMarkAsRead = useMemo(() => {
+        if (!hideDuplicateChapters) {
+            return Chapters.getNonRead(chapters);
+        }
+
+        // hidden duplicates should get marked as read as well
+        const chaptersOfIncludedScanlators = allChapters.filter(
+            ({ scanlator }) => !scanlator || !excludedScanlators.includes(scanlator),
+        );
+
+        return Chapters.getNonRead(Chapters.addDuplicates(chapters, chaptersOfIncludedScanlators));
+    }, [chapters, allChapters, hideDuplicateChapters, excludedScanlators]);
+    const areAllChaptersRead = !chaptersToMarkAsRead.length;
     const areAllChaptersDownloaded = useMemo(() => chapters.every(Chapters.isDownloaded), [chapters]);
 
     return (
@@ -71,18 +84,10 @@ export const ChaptersToolbarMenu = ({
                 <IconButton
                     disabled={areAllChaptersRead}
                     onClick={() =>
-                        Chapters.markAsRead(
-                            Chapters.getNonRead(
-                                // hidden duplicates should get marked as read as well
-                                options.hideDuplicateChapters
-                                    ? Chapters.addDuplicates(chapters, allChapters)
-                                    : chapters,
-                            ),
-                            {
-                                wasManuallyMarkedAsRead: true,
-                                trackProgressMangaId: mangaId,
-                            },
-                        )
+                        Chapters.markAsRead(chaptersToMarkAsRead, {
+                            wasManuallyMarkedAsRead: true,
+                            trackProgressMangaId: mangaId,
+                        })
                     }
                     color="inherit"
                 >
