@@ -59,17 +59,39 @@ export const useReaderSetChaptersState = (
                       hideDuplicateChapters: false,
                   })
                 : newMangaChapters;
-            const uniqueChapters = shouldSkipDupChapters
-                ? Chapters.removeDuplicates(
-                      // in case of a scanlator priority, the other chapters get selected based on the priority, thus,
-                      // only the current chapter has to be kept to not lose the position in the chapter list
-                      hideDuplicateChapters ? (newCurrentChapter ?? undefined) : newChapterForDuplicatesHandling,
-                      filteredChapters,
-                      hideDuplicateChapters
-                          ? getScanlatorsByPriority(mangaChapters ?? newMangaChapters, chapterListOptions)
-                          : undefined,
-                  )
-                : filteredChapters;
+            const uniqueChapters = (() => {
+                if (!shouldSkipDupChapters) {
+                    return filteredChapters;
+                }
+
+                if (!hideDuplicateChapters) {
+                    return Chapters.removeDuplicates(newChapterForDuplicatesHandling, filteredChapters);
+                }
+
+                // in case of a scanlator priority, the chapters get selected based on the priority, except for the
+                // chapters the reader state depends on (initially opened, initial (render anchor) and current chapter),
+                // which are always kept, otherwise, the reader could lose its position or its rendered chapters
+                const chapterIdsToKeep = new Set(
+                    [newChapterForDuplicatesHandling, newInitialChapter, newCurrentChapter].map(
+                        (chapter) => chapter?.id,
+                    ),
+                );
+                const chaptersToKeep = filteredChapters.filter(({ id }) => chapterIdsToKeep.has(id));
+                const chapterNumbersToKeep = new Set(
+                    chaptersToKeep
+                        .filter((chapter) => !Chapters.hasUnrecognizedChapterNumber(chapter))
+                        .map(({ chapterNumber }) => chapterNumber),
+                );
+
+                const prioritizedChapters = Chapters.removeDuplicates(
+                    undefined,
+                    filteredChapters.filter(({ chapterNumber }) => !chapterNumbersToKeep.has(chapterNumber)),
+                    getScanlatorsByPriority(mangaChapters ?? newMangaChapters, chapterListOptions),
+                );
+                const uniqueChapterIds = new Set(Chapters.getIds([...chaptersToKeep, ...prioritizedChapters]));
+
+                return filteredChapters.filter(({ id }) => uniqueChapterIds.has(id));
+            })();
 
             return uniqueChapters.map((chapter) => getReaderChapterFromCache(chapter.id)!);
         })();
