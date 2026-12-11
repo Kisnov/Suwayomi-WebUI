@@ -24,18 +24,28 @@ import type {
     ChapterDownloadInfo,
     ChapterIdInfo,
     ChapterListOptions,
+    ChapterNumberInfo,
     ChapterReadInfo,
+    ChapterScanlatorInfo,
 } from '@/features/chapter/Chapter.types.ts';
 import { ChaptersDownloadActionMenuItems } from '@/features/chapter/components/actions/ChaptersDownloadActionMenuItems.tsx';
 import { Chapters } from '@/features/chapter/services/Chapters.ts';
+
+type TChapter = ChapterIdInfo &
+    ChapterReadInfo &
+    ChapterDownloadInfo &
+    ChapterBookmarkInfo &
+    ChapterNumberInfo &
+    ChapterScanlatorInfo;
 
 interface IProps {
     mangaId: number;
     options: ChapterListOptions;
     updateOption: ReturnType<typeof updateChapterListOptions>;
-    chapters: (ChapterIdInfo & ChapterReadInfo & ChapterDownloadInfo & ChapterBookmarkInfo)[];
+    chapters: TChapter[];
     scanlators: string[];
     excludeScanlators: string[];
+    allChapters: TChapter[];
 }
 
 export const ChaptersToolbarMenu = ({
@@ -45,13 +55,27 @@ export const ChaptersToolbarMenu = ({
     chapters,
     scanlators,
     excludeScanlators,
+    allChapters,
 }: IProps) => {
     const { t } = useLingui();
 
     const [open, setOpen] = React.useState(false);
     const isFiltered = isFilterActive(options);
 
-    const areAllChaptersRead = useMemo(() => chapters.every(Chapters.isRead), [chapters]);
+    const { hideDuplicateChapters, excludedScanlators } = options;
+    const chaptersToMarkAsRead = useMemo(() => {
+        if (!hideDuplicateChapters) {
+            return Chapters.getNonRead(chapters);
+        }
+
+        // hidden duplicates should get marked as read as well
+        const chaptersOfIncludedScanlators = allChapters.filter(
+            ({ scanlator }) => !scanlator || !excludedScanlators.includes(scanlator),
+        );
+
+        return Chapters.getNonRead(Chapters.addDuplicates(chapters, chaptersOfIncludedScanlators));
+    }, [chapters, allChapters, hideDuplicateChapters, excludedScanlators]);
+    const areAllChaptersRead = !chaptersToMarkAsRead.length;
     const areAllChaptersDownloaded = useMemo(() => chapters.every(Chapters.isDownloaded), [chapters]);
 
     return (
@@ -60,7 +84,7 @@ export const ChaptersToolbarMenu = ({
                 <IconButton
                     disabled={areAllChaptersRead}
                     onClick={() =>
-                        Chapters.markAsRead(Chapters.getNonRead(chapters), {
+                        Chapters.markAsRead(chaptersToMarkAsRead, {
                             wasManuallyMarkedAsRead: true,
                             trackProgressMangaId: mangaId,
                         })
@@ -102,6 +126,7 @@ export const ChaptersToolbarMenu = ({
                 updateOption={updateOption}
                 scanlators={scanlators}
                 excludedScanlators={excludeScanlators}
+                chapters={allChapters}
             />
         </>
     );

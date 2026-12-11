@@ -18,6 +18,7 @@ import { requestManager } from '@/lib/requests/RequestManager.ts';
 import { ResumeFab } from '@/features/manga/components/ResumeFAB.tsx';
 import {
     filterAndSortChapters,
+    removeDuplicateChapters,
     updateChapterListOptions,
     useChapterListOptions,
 } from '@/features/chapter/utils/ChapterList.util.tsx';
@@ -142,6 +143,14 @@ export const ChapterList = ({
     const visibleChapters = useMemo(() => filterAndSortChapters(chapters, options), [chapters, options]);
     const visibleChapterIds = useMemo(() => Chapters.getIds(visibleChapters), [visibleChapters]);
     const missingChapterCount = useMemo(() => Chapters.getMissingCount(visibleChapters), [visibleChapters]);
+    const firstUnreadChapter = useMemo(() => {
+        if (!options.hideDuplicateChapters) {
+            return manga.firstUnreadChapter;
+        }
+
+        // the chapters are sorted by source order in descending order
+        return removeDuplicateChapters(chapters, options).findLast((chapter) => !Chapters.isRead(chapter));
+    }, [manga.firstUnreadChapter, chapters, options]);
 
     const noChaptersFound = chapters.length === 0;
     const noChaptersMatchingFilter = !noChaptersFound && visibleChapters.length === 0;
@@ -218,6 +227,7 @@ export const ChapterList = ({
                                 chapters={visibleChapters}
                                 scanlators={Chapters.getScanlators(chapters)}
                                 excludeScanlators={options.excludedScanlators}
+                                allChapters={chapters}
                             />
                         )}
                         {!!visibleChapterIds.length && (
@@ -262,7 +272,7 @@ export const ChapterList = ({
                 selectedChapters={selectedItemIds
                     .map((id) => chapters.find((chapter) => chapter.id === id))
                     .filter((chapter) => chapter != null)}
-                firstUnreadChapter={manga.firstUnreadChapter}
+                firstUnreadChapter={firstUnreadChapter}
                 onFABMenuClose={clearSelection}
             />
         </>

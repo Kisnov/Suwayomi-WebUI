@@ -17,6 +17,8 @@ export interface ChapterListFilterOptions {
     downloaded: NullAndUndefined<boolean>;
     bookmarked: NullAndUndefined<boolean>;
     excludedScanlators: string[];
+    hideDuplicateChapters: boolean;
+    scanlatorPriority: string[];
 }
 
 export interface ChapterListSortOptions {

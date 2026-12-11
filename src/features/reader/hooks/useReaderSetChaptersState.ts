@@ -12,7 +12,7 @@ import { Chapters } from '@/features/chapter/services/Chapters.ts';
 import type { requestManager } from '@/lib/requests/RequestManager.ts';
 import type { GetChaptersReaderQuery } from '@/lib/graphql/generated/graphql.ts';
 import type { IReaderSettings, RouteStateReader, ReaderStateChapters } from '@/features/reader/Reader.types.ts';
-import { filterChapters } from '@/features/chapter/utils/ChapterList.util.tsx';
+import { filterChapters, getScanlatorsByPriority } from '@/features/chapter/utils/ChapterList.util.tsx';
 import type { ChapterListFilterOptions } from '@/features/chapter/Chapter.types.ts';
 import { getReaderChapterFromCache } from '@/features/reader/Reader.utils.ts';
 import { DirectionOffset } from '@/base/Base.types.ts';
@@ -51,24 +51,63 @@ export const useReaderSetChaptersState = (
                 return [];
             }
 
+            const { hideDuplicateChapters } = chapterListOptions;
+            // duplicates get removed separately (based on "shouldSkipDupChapters") to prevent the current chapter from getting removed
             const filteredChapters = shouldSkipFilteredChapters
-                ? filterChapters(mangaChapters ?? newMangaChapters, chapterListOptions)
+                ? filterChapters(mangaChapters ?? newMangaChapters, {
+                      ...chapterListOptions,
+                      hideDuplicateChapters: false,
+                  })
                 : newMangaChapters;
-            const uniqueChapters = shouldSkipDupChapters
-                ? Chapters.removeDuplicates(newChapterForDuplicatesHandling, filteredChapters)
-                : filteredChapters;
+            const uniqueChapters = (() => {
+                if (!shouldSkipDupChapters) {
+                    return filteredChapters;
+                }
+
+                if (!hideDuplicateChapters) {
+                    return Chapters.removeDuplicates(newChapterForDuplicatesHandling, filteredChapters);
+                }
+
+                // in case of a scanlator priority, the chapters get selected based on the priority, except for the
+                // chapters the reader state depends on (initially opened, initial (render anchor) and current chapter),
+                // which are always kept, otherwise, the reader could lose its position or its rendered chapters
+                const chapterIdsToKeep = new Set(
+                    [newChapterForDuplicatesHandling, newInitialChapter, newCurrentChapter].map(
+                        (chapter) => chapter?.id,
+                    ),
+                );
+                const chaptersToKeep = filteredChapters.filter(({ id }) => chapterIdsToKeep.has(id));
+                const chapterNumbersToKeep = new Set(
+                    chaptersToKeep
+                        .filter((chapter) => !Chapters.hasUnrecognizedChapterNumber(chapter))
+                        .map(({ chapterNumber }) => chapterNumber),
+                );
+
+                const prioritizedChapters = Chapters.removeDuplicates(
+                    undefined,
+                    filteredChapters.filter(({ chapterNumber }) => !chapterNumbersToKeep.has(chapterNumber)),
+                    getScanlatorsByPriority(mangaChapters ?? newMangaChapters, chapterListOptions),
+                );
+                const uniqueChapterIds = new Set(Chapters.getIds([...chaptersToKeep, ...prioritizedChapters]));
+
+                return filteredChapters.filter(({ id }) => uniqueChapterIds.has(id));
+            })();
 
             return uniqueChapters.map((chapter) => getReaderChapterFromCache(chapter.id)!);
         })();
+        // multiple chapters with the same chapter number might have been kept (e.g. the initially opened and the current
+        // chapter), these have to be skipped to not open another chapter with the same chapter number
         const nextChapter =
             newCurrentChapter &&
             Chapters.getNextChapter(newCurrentChapter, visibleChapters, {
                 offset: DirectionOffset.NEXT,
+                skipDupe: shouldSkipDupChapters,
             });
         const previousChapter =
             newCurrentChapter &&
             Chapters.getNextChapter(newCurrentChapter, visibleChapters, {
                 offset: DirectionOffset.PREVIOUS,
+                skipDupe: shouldSkipDupChapters,
             });
 
         const hasInitialChapterChanged = newInitialChapter != null && newInitialChapter.id !== finalInitialChapter?.id;

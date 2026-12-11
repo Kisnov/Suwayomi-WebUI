@@ -19,9 +19,11 @@ msgstr ""
 msgid "— State: {0}"
 msgstr "— State: {0}"
 
+#. placeholder {0}: scanlatorToChapterCount.get(scanlator) ?? 0
 #. placeholder {0}: selectedChapters.length
 #. placeholder {0}: visibleChapters.length
 #: src/features/chapter/components/ChapterList.tsx
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, one {# chapter} other {# chapters}}"
 
@@ -789,6 +791,7 @@ msgstr "Can't migrate an entry to itself"
 #: src/features/category/components/CategoriesInclusionSetting.tsx
 #: src/features/category/components/CategorySelect.tsx
 #: src/features/category/components/CreateOrEditCategoryDialog.tsx
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
 #: src/features/downloads/components/DownloadQueueChapterCard.tsx
 #: src/features/manga/components/details/MangaNotes.tsx
 #: src/features/migration/components/MigrationBulkSearchOptionsDialog.tsx
@@ -1636,6 +1639,7 @@ msgstr "Downloading"
 msgid "Downloads"
 msgstr "Downloads"
 
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
 #: src/features/migration/components/MigrationDestinationSourceList.tsx
 msgid "Drag to prioritize"
 msgstr "Drag to prioritize"
@@ -2059,6 +2063,10 @@ msgstr "Hiatus"
 #: src/features/reader/overlay/progress-bar/settings/components/ReaderSettingProgressBarType.tsx
 msgid "Hidden"
 msgstr "Hidden"
+
+#: src/features/chapter/components/ChapterOptions.tsx
+msgid "Hide duplicate chapters"
+msgstr "Hide duplicate chapters"
 
 #: src/features/browse/screens/BrowseSettings.tsx
 msgid "Hide entries already in library"
@@ -2899,6 +2907,7 @@ msgstr "Offset double spreads"
 #: src/features/backup/component/BackupFlagInclusionDialog.tsx
 #: src/features/category/components/CategoriesInclusionSetting.tsx
 #: src/features/category/components/CategorySelect.tsx
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
 #: src/features/chapter/services/Chapters.ts
 #: src/features/manga/services/Mangas.ts
 #: src/features/settings/components/globalUpdate/GlobalUpdateSettingsEntries.tsx
@@ -3254,6 +3263,7 @@ msgstr "Removed non library manga from categories"
 
 #: src/base/components/buttons/ResetButton.tsx
 #: src/base/components/settings/CheckboxListSetting.tsx
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
 #: src/features/reader/hotkeys/settings/components/RecordHotkey.tsx
 #: src/features/source/browse/components/SourceOptions.tsx
 msgid "Reset"
@@ -3362,6 +3372,10 @@ msgstr "Scale type"
 #: src/features/chapter/components/ChapterExcludeSanlatorsFilter.tsx
 msgid "Scanlator"
 msgstr "Scanlator"
+
+#: src/features/chapter/components/ChapterScanlatorPriorityFilter.tsx
+msgid "Scanlator priority"
+msgstr "Scanlator priority"
 
 #: src/features/settings/screens/ServerSettings.tsx
 msgid "Schema"

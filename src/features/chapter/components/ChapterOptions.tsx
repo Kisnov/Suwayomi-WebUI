@@ -16,9 +16,11 @@ import { SortRadioInput } from '@/base/components/inputs/SortRadioInput.tsx';
 import { ThreeStateCheckboxInput } from '@/base/components/inputs/ThreeStateCheckboxInput.tsx';
 import { OptionsTabs } from '@/base/components/modals/OptionsTabs.tsx';
 import { CHAPTER_SORT_OPTIONS_TO_TRANSLATION } from '@/features/chapter/Chapter.constants.ts';
-import type { ChapterListOptions } from '@/features/chapter/Chapter.types.ts';
+import type { ChapterListOptions, ChapterScanlatorInfo } from '@/features/chapter/Chapter.types.ts';
 import type { updateChapterListOptions } from '@/features/chapter/utils/ChapterList.util.tsx';
 import { ChapterExcludeSanlatorsFilter } from '@/features/chapter/components/ChapterExcludeSanlatorsFilter.tsx';
+import { CheckboxInput } from '@/base/components/inputs/CheckboxInput.tsx';
+import { ChapterScanlatorPriorityFilter } from '@/features/chapter/components/ChapterScanlatorPriorityFilter.tsx';
 
 interface IProps {
     open: boolean;
@@ -27,6 +29,7 @@ interface IProps {
     updateOption: ReturnType<typeof updateChapterListOptions>;
     scanlators: string[];
     excludedScanlators: string[];
+    chapters: ChapterScanlatorInfo[];
 }
 
 const TITLES: { [key in 'filter' | 'sort' | 'display']: MessageDescriptor } = {
@@ -42,6 +45,7 @@ export const ChapterOptions: React.FC<IProps> = ({
     updateOption,
     scanlators,
     excludedScanlators,
+    chapters,
 }) => {
     const { t } = useLingui();
 
@@ -76,6 +80,19 @@ export const ChapterOptions: React.FC<IProps> = ({
                                 excludedScanlators={excludedScanlators}
                                 updateOption={updateOption}
                             />
+                            <CheckboxInput
+                                label={t`Hide duplicate chapters`}
+                                checked={options.hideDuplicateChapters}
+                                onChange={(_, checked) => updateOption('hideDuplicateChapters', checked)}
+                            />
+                            {options.hideDuplicateChapters && (
+                                <ChapterScanlatorPriorityFilter
+                                    chapters={chapters}
+                                    scanlatorPriority={options.scanlatorPriority}
+                                    excludedScanlators={excludedScanlators}
+                                    updateOption={updateOption}
+                                />
+                            )}
                         </>
                     );
                 }
