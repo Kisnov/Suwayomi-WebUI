@@ -95,15 +95,19 @@ export const useReaderSetChaptersState = (
 
             return uniqueChapters.map((chapter) => getReaderChapterFromCache(chapter.id)!);
         })();
+        // multiple chapters with the same chapter number might have been kept (e.g. the initially opened and the current
+        // chapter), these have to be skipped to not open another chapter with the same chapter number
         const nextChapter =
             newCurrentChapter &&
             Chapters.getNextChapter(newCurrentChapter, visibleChapters, {
                 offset: DirectionOffset.NEXT,
+                skipDupe: shouldSkipDupChapters,
             });
         const previousChapter =
             newCurrentChapter &&
             Chapters.getNextChapter(newCurrentChapter, visibleChapters, {
                 offset: DirectionOffset.PREVIOUS,
+                skipDupe: shouldSkipDupChapters,
             });
 
         const hasInitialChapterChanged = newInitialChapter != null && newInitialChapter.id !== finalInitialChapter?.id;
